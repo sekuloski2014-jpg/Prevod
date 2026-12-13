@@ -545,6 +545,8 @@
         let recognition = null;
         let mediaRecorder = null;
         let mediaStream = null;
+        let audioCtx = null;
+        let vadInterval = null;
         let audioChunks = [];
         let isRecording = false;
         let currentMode = 'mk';
@@ -720,7 +722,19 @@
             }
         }
 
+        function cleanupAudioMonitor() {
+            if (vadInterval) {
+                clearInterval(vadInterval);
+                vadInterval = null;
+            }
+            if (audioCtx) {
+                try { audioCtx.close(); } catch (e) {}
+                audioCtx = null;
+            }
+        }
+
         function stopActiveRecording() {
+            cleanupAudioMonitor();
             if (mediaRecorder && mediaRecorder.state === 'recording') {
                 mediaRecorder.stop();
             }
@@ -730,6 +744,7 @@
         }
 
         function abortActiveRecording() {
+            cleanupAudioMonitor();
             if (mediaRecorder && mediaRecorder.state === 'recording') {
                 mediaRecorder.ondataavailable = null;
                 mediaRecorder.onstop = null;
@@ -775,6 +790,7 @@
             };
 
             mediaRecorder.onstop = async () => {
+                cleanupAudioMonitor();
                 const chunks = audioChunks.slice();
                 const rawMime = (mediaRecorder && mediaRecorder.mimeType) || mimeType || 'audio/webm';
                 const cleanMime = rawMime.split(';')[0];
@@ -810,6 +826,55 @@
             }
 
             mediaRecorder.start();
+            startSilenceDetector(mediaStream);
+        }
+
+        function startSilenceDetector(stream) {
+            cleanupAudioMonitor();
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (!AudioCtx) return;
+            try {
+                audioCtx = new AudioCtx();
+                const source = audioCtx.createMediaStreamSource(stream);
+                const analyser = audioCtx.createAnalyser();
+                analyser.fftSize = 512;
+                source.connect(analyser);
+                const data = new Uint8Array(analyser.fftSize);
+
+                const startTime = Date.now();
+                let hasSpoken = false;
+                let lastSpeechTime = startTime;
+
+                vadInterval = setInterval(() => {
+                    if (!isRecording || !mediaRecorder || mediaRecorder.state !== 'recording') {
+                        cleanupAudioMonitor();
+                        return;
+                    }
+                    analyser.getByteTimeDomainData(data);
+                    let sum = 0;
+                    for (let i = 0; i < data.length; i++) {
+                        const v = (data[i] - 128) / 128;
+                        sum += v * v;
+                    }
+                    const rms = Math.sqrt(sum / data.length);
+                    const now = Date.now();
+
+                    if (rms > 0.025) {
+                        hasSpoken = true;
+                        lastSpeechTime = now;
+                    }
+
+                    if (hasSpoken && (now - lastSpeechTime > 1000)) {
+                        stopActiveRecording();
+                    } else if (!hasSpoken && (now - startTime > 6500)) {
+                        stopActiveRecording();
+                    } else if (now - startTime > 15000) {
+                        stopActiveRecording();
+                    }
+                }, 80);
+            } catch (e) {
+                cleanupAudioMonitor();
+            }
         }
 
         function startWebSpeechListening(mode) {
@@ -910,7 +975,9 @@ Return ONLY valid JSON with keys:
                     contents: [{ parts }],
                     generationConfig: {
                         responseMimeType: 'application/json',
-                        temperature: 0.2
+                        thinkingConfig: {
+                            thinkingLevel: 'MINIMAL'
+                        }
                     }
                 })
             });
