@@ -1,0 +1,871 @@
+<!DOCTYPE html>
+<html lang="mk" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Гласовен Преведувач: Македонски ↔ Виетнамски</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <!-- Font Awesome икони -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-slate-950 text-slate-100 font-sans min-h-screen flex flex-col antialiased selection:bg-emerald-500 selection:text-white">
+
+    <!-- Горно заглавие (Header) -->
+    <header class="sticky top-0 z-30 bg-slate-900/95 backdrop-blur-md border-b border-slate-800 px-4 py-3 flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+            <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-emerald-400 to-teal-600 flex items-center justify-center text-slate-950 font-black text-lg shadow-lg shadow-emerald-500/20">
+                <i class="fa-solid fa-language"></i>
+            </div>
+            <div>
+                <h1 class="font-extrabold text-sm sm:text-base leading-tight text-white">Македонски ↔ Виетнамски</h1>
+                <p class="text-[11px] text-emerald-400 font-semibold flex items-center gap-1.5">
+                    <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                    Директен AI Преведувач
+                </p>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-2">
+            <!-- Статус индикатор за микрофон -->
+            <button id="headerMicStatusBtn" type="button" class="px-2.5 py-1.5 rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-300 text-[11px] font-bold flex items-center gap-1.5 active:scale-95 transition">
+                <span id="micDot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+                <span id="micHeaderLabel">Микрофон ⚠️</span>
+            </button>
+            <!-- Копче за чистење историја -->
+            <button id="clearChatBtn" type="button" class="p-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 transition active:scale-95" title="Исчисти разговор">
+                <i class="fa-solid fa-trash-can text-sm"></i>
+            </button>
+        </div>
+    </header>
+
+    <!-- Контејнер за неинвазивни известувања (Toast) -->
+    <div id="toastContainer" class="fixed top-16 left-4 right-4 z-50 pointer-events-none flex flex-col items-center gap-2"></div>
+
+    <!-- Главен простор -->
+    <main class="flex-1 w-full max-w-lg mx-auto p-4 flex flex-col gap-3.5 pb-6">
+
+        <!-- Истакнат банер за директно барање дозвола за микрофон -->
+        <section id="micPermissionBanner" class="bg-gradient-to-r from-amber-500/20 via-orange-500/15 to-amber-500/20 border-2 border-amber-500/50 rounded-2xl p-3.5 shadow-lg">
+            <div class="flex items-center justify-between gap-3">
+                <div class="flex items-start gap-2.5">
+                    <div class="w-9 h-9 rounded-xl bg-amber-500/20 text-amber-400 flex items-center justify-center shrink-0 mt-0.5">
+                        <i class="fa-solid fa-microphone-lines text-base"></i>
+                    </div>
+                    <div>
+                        <h2 class="text-xs sm:text-sm font-extrabold text-amber-200">Потребна е дозвола за микрофон</h2>
+                        <p class="text-[11px] text-slate-300 leading-snug mt-0.5">Притисни на копчето за да ти се појави прозорчето за дозвола.</p>
+                    </div>
+                </div>
+                <button id="requestMicBtn" type="button" class="py-2.5 px-3.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs shrink-0 shadow-md shadow-amber-500/20 active:scale-95 transition">
+                    Вклучи микрофон 🎙️
+                </button>
+            </div>
+            <!-- Помош доколку е блокиран микрофонот -->
+            <div id="micBlockedHelp" class="hidden mt-3 pt-2.5 border-t border-amber-500/30 text-[11px] text-amber-100 leading-relaxed">
+                <p class="font-bold text-rose-300 mb-1"><i class="fa-solid fa-circle-exclamation mr-1"></i> Микрофонот е блокиран од прелистувачот!</p>
+                <p>1. Кликни на иконата со <strong>катанец 🔒</strong> или <strong>поставки ⚙️</strong> горе лево до веб-адресата.</p>
+                <p>2. Отвори <strong>Дозволи (Permissions)</strong> → <strong>Микрофон (Microphone)</strong> → избери <strong>Дозволи (Allow)</strong> и освежи ја страницата.</p>
+            </div>
+        </section>
+
+        <!-- Контролна лента за Автоматски Режим (Auto-Loop) -->
+        <section class="bg-slate-900/90 border border-slate-800 rounded-2xl p-3.5 flex items-center justify-between gap-3 shadow-md">
+            <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-xl bg-amber-500/15 text-amber-400 flex items-center justify-center shrink-0">
+                    <i class="fa-solid fa-rotate text-base"></i>
+                </div>
+                <div>
+                    <h2 class="text-xs sm:text-sm font-bold text-white">Автоматски режим (Без раце)</h2>
+                    <p class="text-[11px] text-slate-400 leading-tight">Автоматски менува МК ↔ ВН по секој превод</p>
+                </div>
+            </div>
+            
+            <!-- Toggle Switch -->
+            <label class="relative inline-flex items-center cursor-pointer shrink-0">
+                <input type="checkbox" id="autoLoopToggle" class="sr-only peer" checked>
+                <div class="w-12 h-7 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[3px] after:left-[3px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-[22px] after:w-[22px] after:transition-all peer-checked:bg-emerald-500"></div>
+            </label>
+        </section>
+
+        <!-- Голем екран за приказ на активниот превод (за покажување на соговорникот) -->
+        <section id="activeCard" class="bg-gradient-to-b from-slate-900 to-slate-900/95 border-2 border-slate-800 rounded-3xl p-5 shadow-2xl flex flex-col justify-between min-h-[210px] relative overflow-hidden transition-colors duration-300">
+            
+            <!-- Статус индикатор горе во картичката -->
+            <div class="flex items-center justify-between gap-2 mb-3">
+                <span id="statusBadge" class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-bold bg-slate-800 text-slate-300">
+                    <i class="fa-solid fa-microphone-slash text-slate-400"></i>
+                    Подготвен за разговор
+                </span>
+
+                <button id="replayAudioBtn" type="button" class="hidden py-1.5 px-3 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-300 text-xs font-bold flex items-center gap-1.5 active:scale-95 transition">
+                    <i class="fa-solid fa-volume-high"></i>
+                    Повтори звук 🔊
+                </button>
+            </div>
+
+            <!-- Оригинален текст (што е кажано) -->
+            <div class="mb-3">
+                <p id="sourceLangLabel" class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-0.5">Оригинал:</p>
+                <p id="sourceTextDisplay" class="text-base sm:text-lg font-medium text-slate-300 leading-snug italic">
+                    Притисни на едно од копчињата подолу и зборувај...
+                </p>
+            </div>
+
+            <div class="border-t border-slate-800/80 my-1"></div>
+
+            <!-- Преведен текст (Голем, читлив фонт за локалците во Виетнам) -->
+            <div class="mt-2">
+                <p id="targetLangLabel" class="text-[11px] font-bold uppercase tracking-wider text-emerald-400 mb-1">Превод:</p>
+                <p id="targetTextDisplay" class="text-2xl sm:text-3xl font-black text-white leading-tight tracking-tight break-words">
+                    Xin chào! 🇻🇳
+            <!-- Анимиран бран и индикатор за јачина на глас кога слуша -->
+            <div id="listeningWave" class="hidden mt-4 pt-2 flex flex-col items-center justify-center gap-2">
+                <div class="flex items-center justify-center gap-1.5">
+                    <span class="w-1.5 h-3 bg-emerald-400 rounded-full animate-bounce" style="animation-delay: 0ms"></span>
+                    <span class="w-1.5 h-6 bg-emerald-400 rounded-full animate-bounce" style="animation-delay: 120ms"></span>
+                    <span class="w-1.5 h-4 bg-emerald-400 rounded-full animate-bounce" style="animation-delay: 240ms"></span>
+                    <span class="w-1.5 h-7 bg-emerald-400 rounded-full animate-bounce" style="animation-delay: 360ms"></span>
+                    <span class="w-1.5 h-3 bg-emerald-400 rounded-full animate-bounce" style="animation-delay: 480ms"></span>
+                </div>
+                <span class="text-[11px] text-slate-400 font-medium">Зборувај слободно — автоматски ќе преведе штом ќе замолчиш</span>
+            </div>
+        </section>
+
+        <!-- Две големи главни копчиња за гласовен внес -->
+        <section class="grid grid-cols-2 gap-3">
+            <!-- Копче 1: Македонски -> Виетнамски -->
+            <button id="btnSpeakMk" type="button" class="group relative flex flex-col items-center justify-center p-4 sm:p-5 rounded-3xl bg-gradient-to-br from-indigo-500 to-blue-600 hover:from-indigo-400 hover:to-blue-500 text-white font-extrabold shadow-xl shadow-indigo-500/25 active:scale-95 transition-all border-2 border-indigo-300/30">
+                <div class="w-12 h-12 rounded-2xl bg-white/15 flex items-center justify-center text-2xl mb-2 group-active:scale-110 transition">
+                    <i class="fa-solid fa-microphone"></i>
+                </div>
+                <span class="text-sm sm:text-base font-black leading-tight text-center">Зборувај Македонски 🇲🇰</span>
+                <span class="text-[11px] font-semibold text-indigo-100 mt-1">Преведи на Виетнамски</span>
+            </button>
+
+            <!-- Копче 2: Виетнамски -> Македонски -->
+            <button id="btnSpeakVi" type="button" class="group relative flex flex-col items-center justify-center p-4 sm:p-5 rounded-3xl bg-gradient-to-br from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-slate-950 font-extrabold shadow-xl shadow-emerald-500/25 active:scale-95 transition-all border-2 border-emerald-200/40">
+                <div class="w-12 h-12 rounded-2xl bg-slate-950/15 flex items-center justify-center text-2xl mb-2 group-active:scale-110 transition">
+                    <i class="fa-solid fa-ear-listen"></i>
+                </div>
+                <span class="text-sm sm:text-base font-black leading-tight text-center">Слушај Виетнамски 🇻🇳</span>
+                <span class="text-[11px] font-bold text-slate-900/85 mt-1">Преведи на Македонски</span>
+            </button>
+        </section>
+
+        <!-- Копче за рачно стопирање и веднаш превод кога слуша -->
+        <button id="btnStopListening" type="button" class="hidden w-full py-3.5 rounded-2xl bg-rose-600 hover:bg-rose-500 text-white font-extrabold text-sm flex items-center justify-center gap-2 shadow-lg shadow-rose-600/30 active:scale-98 transition">
+            <i class="fa-solid fa-paper-plane"></i>
+            Завршив со зборување — Преведи веднаш
+        </button>
+
+        <!-- Историја на разговорот -->
+        <section class="flex-1 flex flex-col bg-slate-900/60 border border-slate-800/80 rounded-3xl p-3.5 min-h-[140px] max-h-[260px]">
+            <div class="flex items-center justify-between mb-2 px-1">
+                <span class="text-xs font-bold text-slate-400 flex items-center gap-1.5">
+                    <i class="fa-solid fa-comments text-emerald-400"></i>
+                    Историја на разговорот
+                </span>
+                <span id="historyCount" class="text-[11px] text-slate-500 font-medium">0 пораки</span>
+            </div>
+            
+            <div id="chatLog" class="flex-1 overflow-y-auto flex flex-col gap-2 pr-1">
+                <div class="text-center py-6 text-xs text-slate-500">
+                    Тука ќе се појавува целиот преведен разговор.
+                </div>
+            </div>
+        </section>
+
+        <!-- Брз текстуален внес (за бучни улици во Виетнам) -->
+        <section class="bg-slate-900 border border-slate-800 rounded-2xl p-2 flex items-center gap-2 shadow-lg">
+            <button id="textDirectionToggle" type="button" class="px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-extrabold text-emerald-400 shrink-0 transition" title="Смени правец на пишување">
+                🇲🇰 → 🇻🇳
+            </button>
+            <input 
+                type="text" 
+                id="manualTextInput" 
+                placeholder="Напиши ако е бучно на улица..." 
+                class="w-full bg-transparent text-sm text-white placeholder-slate-500 focus:outline-none px-1"
+            >
+            <button id="sendManualTextBtn" type="button" class="p-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold shrink-0 active:scale-95 transition" aria-label="Преведи текст">
+                <i class="fa-solid fa-paper-plane text-sm"></i>
+            </button>
+        </section>
+
+    </main>
+
+    <script>
+        // API конфигурација (Runtime автоматски обезбедува клуч)
+        const apiKey = "";
+        const GEMINI_MODEL = "gemini-2.5-flash";
+
+        // Состојба на апликацијата
+        const state = {
+            micGranted: false,
+            isListening: false,
+            isProcessing: false,
+            currentLang: null, // 'mk-MK' или 'vi-VN'
+            textDirection: 'mk-to-vi', // 'mk-to-vi' или 'vi-to-mk'
+            lastTranslatedText: "Xin chào!",
+            lastTargetLang: "vi-VN",
+            messages: [],
+            mediaRecorder: null,
+            audioChunks: [],
+            activeStream: null,
+            audioContext: null,
+            silenceTimer: null,
+            vadInterval: null,
+            hasSpokenInClip: false
+        };
+
+        // DOM Елементи
+        const micPermissionBanner = document.getElementById('micPermissionBanner');
+        const requestMicBtn = document.getElementById('requestMicBtn');
+        const micBlockedHelp = document.getElementById('micBlockedHelp');
+        const headerMicStatusBtn = document.getElementById('headerMicStatusBtn');
+        const micDot = document.getElementById('micDot');
+        const micHeaderLabel = document.getElementById('micHeaderLabel');
+
+        const btnSpeakMk = document.getElementById('btnSpeakMk');
+        const btnSpeakVi = document.getElementById('btnSpeakVi');
+        const btnStopListening = document.getElementById('btnStopListening');
+        const autoLoopToggle = document.getElementById('autoLoopToggle');
+        const replayAudioBtn = document.getElementById('replayAudioBtn');
+        
+        const activeCard = document.getElementById('activeCard');
+        const statusBadge = document.getElementById('statusBadge');
+        const sourceLangLabel = document.getElementById('sourceLangLabel');
+        const sourceTextDisplay = document.getElementById('sourceTextDisplay');
+        const targetLangLabel = document.getElementById('targetLangLabel');
+        const targetTextDisplay = document.getElementById('targetTextDisplay');
+        const listeningWave = document.getElementById('listeningWave');
+        
+        const chatLog = document.getElementById('chatLog');
+        const historyCount = document.getElementById('historyCount');
+        const clearChatBtn = document.getElementById('clearChatBtn');
+        
+        const textDirectionToggle = document.getElementById('textDirectionToggle');
+        const manualTextInput = document.getElementById('manualTextInput');
+        const sendManualTextBtn = document.getElementById('sendManualTextBtn');
+
+        // Toast пораки наместо alert()
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+            
+            const styles = {
+                success: 'bg-emerald-950/95 border-emerald-500/50 text-emerald-200',
+                error: 'bg-rose-950/95 border-rose-500/50 text-rose-200',
+                info: 'bg-slate-900/95 border-slate-700 text-slate-200'
+            };
+
+            const icons = {
+                success: 'fa-circle-check text-emerald-400',
+                error: 'fa-circle-exclamation text-rose-400',
+                info: 'fa-circle-info text-sky-400'
+            };
+
+            toast.className = `px-4 py-2.5 rounded-2xl border shadow-xl backdrop-blur-md text-xs font-semibold flex items-center gap-2 transition-all duration-300 ${styles[type]}`;
+            toast.innerHTML = `<i class="fa-solid ${icons[type]}"></i><span>${message}</span>`;
+            container.appendChild(toast);
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', '-translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 3500);
+        }
+
+        // Ажурирање на статусот на микрофонот во UI
+        function setMicPermissionUI(granted, blocked = false) {
+            state.micGranted = granted;
+            if (granted) {
+                micPermissionBanner.classList.add('hidden');
+                micBlockedHelp.classList.add('hidden');
+                headerMicStatusBtn.className = "px-2.5 py-1.5 rounded-xl bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 text-[11px] font-bold flex items-center gap-1.5 active:scale-95 transition";
+                micDot.className = "w-2 h-2 rounded-full bg-emerald-400";
+                micHeaderLabel.textContent = "Микрофон ✅";
+            } else {
+                micPermissionBanner.classList.remove('hidden');
+                headerMicStatusBtn.className = "px-2.5 py-1.5 rounded-xl bg-rose-500/15 border border-rose-500/40 text-rose-300 text-[11px] font-bold flex items-center gap-1.5 active:scale-95 transition";
+                micDot.className = "w-2 h-2 rounded-full bg-rose-400 animate-ping";
+                micHeaderLabel.textContent = "Дозволи 🎙️";
+                if (blocked) {
+                    micBlockedHelp.classList.remove('hidden');
+                }
+            }
+        }
+
+        // Директно барање дозвола за микрофон преку getUserMedia (го активира системскиот прозорец)
+        async function requestMicrophonePermission(silentOnSuccess = false) {
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                setMicPermissionUI(false, true);
+                showToast("Овој прелистувач не поддржува пристап до микрофон. Отвори во Chrome или Safari.", "error");
+                return false;
+            }
+
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({
+                    audio: {
+                        echoCancellation: true,
+                        noiseSuppression: true,
+                        autoGainControl: true
+                    }
+                });
+                // Веднаш ги ослободуваме траките откако дозволата е одобрена
+                stream.getTracks().forEach(track => track.stop());
+                setMicPermissionUI(true, false);
+                if (!silentOnSuccess) {
+                    showToast("Микрофонот е успешно вклучен! Можеш да зборуваш.", "success");
+                }
+                return true;
+            } catch (err) {
+                console.warn("Microphone permission denied or blocked:", err);
+                setMicPermissionUI(false, true);
+                showToast("Кликни 'Дозволи' (Allow) на прозорчето за микрофон за да работи гласовниот превод.", "error");
+                return false;
+            }
+        }
+
+        // Чистење на аудио ресурси и тајмери за тишина
+        function cleanupAudioCapture() {
+            if (state.vadInterval) {
+                clearInterval(state.vadInterval);
+                state.vadInterval = null;
+            }
+            if (state.silenceTimer) {
+                clearTimeout(state.silenceTimer);
+                state.silenceTimer = null;
+            }
+            if (state.audioContext) {
+                try {
+                    state.audioContext.close();
+                } catch (e) {}
+                state.audioContext = null;
+            }
+            if (state.activeStream) {
+                state.activeStream.getTracks().forEach(track => track.stop());
+                state.activeStream = null;
+            }
+        }
+
+        // Започнување слушање и снимање со автоматска детекција на тишина (VAD)
+        async function startListening(langCode) {
+            // Запирање на тековен звук ако зборува
+            if ('speechSynthesis' in window) {
+                window.speechSynthesis.cancel();
+            }
+
+            // Ако веќе слуша, стопирај го тековното и испрати на превод
+            if (state.isListening) {
+                stopListeningAndProcess();
+                return;
+            }
+
+            state.currentLang = langCode;
+            state.audioChunks = [];
+            state.hasSpokenInClip = false;
+
+            try {
+                // Експлицитно барање микрофон при секој старт за сигурно активирање на дозволата
+                const stream = await navigator.mediaDevices.getUserMedia({
+                    audio: {
+                        echoCancellation: true,
+                        noiseSuppression: true,
+                        autoGainControl: true
+                    }
+                });
+
+                setMicPermissionUI(true, false);
+                state.activeStream = stream;
+                state.isListening = true;
+                updateUIState('listening');
+
+                // Поставување етикети на екранот
+                if (langCode === 'mk-MK') {
+                    sourceLangLabel.textContent = "Слушам Македонски 🇲🇰:";
+                    targetLangLabel.textContent = "Превод на Виетнамски 🇻🇳:";
+                    sourceTextDisplay.textContent = "Зборувајте сега на македонски...";
+                } else {
+                    sourceLangLabel.textContent = "Слушам Виетнамски 🇻🇳:";
+                    targetLangLabel.textContent = "Превод на Македонски 🇲🇰:";
+                    sourceTextDisplay.textContent = "Đang nghe tiếng Việt...";
+                }
+                sourceTextDisplay.classList.add('italic', 'text-slate-300');
+
+                // Избор на поддржан аудио формат за MediaRecorder
+                let mimeType = '';
+                if (MediaRecorder.isTypeSupported('audio/webm;codecs=opus')) {
+                    mimeType = 'audio/webm;codecs=opus';
+                } else if (MediaRecorder.isTypeSupported('audio/webm')) {
+                    mimeType = 'audio/webm';
+                } else if (MediaRecorder.isTypeSupported('audio/mp4')) {
+                    mimeType = 'audio/mp4';
+                }
+
+                const recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+                state.mediaRecorder = recorder;
+
+                recorder.ondataavailable = (event) => {
+                    if (event.data && event.data.size > 0) {
+                        state.audioChunks.push(event.data);
+                    }
+                };
+
+                recorder.onstop = async () => {
+                    const finalMimeType = recorder.mimeType || mimeType || 'audio/webm';
+                    const audioBlob = new Blob(state.audioChunks, { type: finalMimeType });
+                    cleanupAudioCapture();
+
+                    if (audioBlob.size < 800 || !state.hasSpokenInClip) {
+                        state.isListening = false;
+                        updateUIState('idle');
+                        sourceTextDisplay.textContent = "Не слушнав говор. Притисни и зборувај погласно.";
+                        showToast("Не беше детектиран говор. Обиди се повторно.", "info");
+                        return;
+                    }
+
+                    await processAudioWithGemini(audioBlob, finalMimeType, langCode);
+                };
+
+                recorder.start(250);
+
+                // Автоматска детекција на глас и тишина (VAD) преку Web Audio API
+                setupSilenceDetection(stream);
+
+            } catch (err) {
+                console.error("Failed to start audio recording:", err);
+                state.isListening = false;
+                cleanupAudioCapture();
+                updateUIState('idle');
+                setMicPermissionUI(false, true);
+                showToast("Нема пристап до микрофонот! Притисни 'Вклучи микрофон 🎙️' горе и избери 'Дозволи'.", "error");
+            }
+        }
+
+        // Следење на јачината на звукот за автоматски да запре 1.5с откако соговорникот ќе заврши
+        function setupSilenceDetection(stream) {
+            try {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                const audioCtx = new AudioCtx();
+                state.audioContext = audioCtx;
+
+                const source = audioCtx.createMediaStreamSource(stream);
+                const analyser = audioCtx.createAnalyser();
+                analyser.fftSize = 512;
+                source.connect(analyser);
+
+                const dataArray = new Uint8Array(analyser.frequencyBinCount);
+                let lastSpeechTime = Date.now();
+                const recordingStartTime = Date.now();
+
+                state.vadInterval = setInterval(() => {
+                    if (!state.isListening) return;
+
+                    analyser.getByteFrequencyData(dataArray);
+                    let sum = 0;
+                    for (let i = 0; i < dataArray.length; i++) {
+                        sum += dataArray[i];
+                    }
+                    const averageVolume = sum / dataArray.length;
+
+                    // Праг за детекција на активен говор
+                    if (averageVolume > 14) {
+                        state.hasSpokenInClip = true;
+                        lastSpeechTime = Date.now();
+                        sourceTextDisplay.textContent = state.currentLang === 'mk-MK'
+                            ? "🎙️ Ве слушам..."
+                            : "🎙️ Đang nghe...";
+                    }
+
+                    const now = Date.now();
+                    // Ако веќе зборувал и потоа има 1.5 секунди тишина -> автоматски преведи
+                    if (state.hasSpokenInClip && (now - lastSpeechTime > 1500)) {
+                        stopListeningAndProcess();
+                    }
+                    // Ако никој не прозбори 7 секунди -> автоматски стопирај
+                    else if (!state.hasSpokenInClip && (now - recordingStartTime > 7000)) {
+                        stopListeningAndProcess();
+                    }
+                    // Максимално траење на една реченица 20 секунди
+                    else if (now - recordingStartTime > 20000) {
+                        stopListeningAndProcess();
+                    }
+                }, 150);
+            } catch (e) {
+                console.warn("VAD fallback to manual stop:", e);
+                state.hasSpokenInClip = true;
+            }
+        }
+
+        // Запирање на снимањето и испраќање на превод
+        function stopListeningAndProcess() {
+            if (!state.isListening) return;
+            state.isListening = false;
+            if (state.mediaRecorder && state.mediaRecorder.state !== 'inactive') {
+                try {
+                    state.mediaRecorder.stop();
+                } catch (e) {
+                    cleanupAudioCapture();
+                    updateUIState('idle');
+                }
+            } else {
+                cleanupAudioCapture();
+                updateUIState('idle');
+            }
+        }
+
+        // Претворање Blob во Base64 за испраќање до Gemini
+        function blobToBase64(blob) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onloadend = () => {
+                    const dataUrl = reader.result;
+                    const base64 = dataUrl.split(',')[1];
+                    resolve(base64);
+                };
+                reader.onerror = reject;
+                reader.readAsDataURL(blob);
+            });
+        }
+
+        // Ажурирање на визуелниот статус на картичката и копчињата
+        function updateUIState(mode) {
+            if (mode === 'listening') {
+                const isMk = state.currentLang === 'mk-MK';
+                activeCard.className = `bg-gradient-to-b from-slate-900 to-slate-900/95 border-2 ${isMk ? 'border-indigo-500 shadow-indigo-500/20' : 'border-emerald-400 shadow-emerald-500/20'} rounded-3xl p-5 shadow-2xl flex flex-col justify-between min-h-[210px] relative overflow-hidden transition-all duration-300`;
+                
+                statusBadge.className = `inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-extrabold ${isMk ? 'bg-indigo-500/20 text-indigo-300' : 'bg-emerald-500/20 text-emerald-300'}`;
+                statusBadge.innerHTML = `<span class="w-2 h-2 rounded-full ${isMk ? 'bg-indigo-400' : 'bg-emerald-400'} animate-ping"></span> ${isMk ? 'Слушам Македонски...' : 'Слушам Виетнамски...'}`;
+                
+                listeningWave.classList.remove('hidden');
+                btnStopListening.classList.remove('hidden');
+            } else if (mode === 'translating') {
+                activeCard.className = "bg-gradient-to-b from-slate-900 to-slate-900/95 border-2 border-sky-500/60 rounded-3xl p-5 shadow-2xl flex flex-col justify-between min-h-[210px] relative overflow-hidden transition-all duration-300";
+                statusBadge.className = "inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-bold bg-sky-500/20 text-sky-300";
+                statusBadge.innerHTML = `<i class="fa-solid fa-spinner animate-spin"></i> Слушам и преведувам со AI...`;
+                
+                listeningWave.classList.add('hidden');
+                btnStopListening.classList.add('hidden');
+            } else {
+                activeCard.className = "bg-gradient-to-b from-slate-900 to-slate-900/95 border-2 border-slate-800 rounded-3xl p-5 shadow-2xl flex flex-col justify-between min-h-[210px] relative overflow-hidden transition-all duration-300";
+                statusBadge.className = "inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-bold bg-slate-800 text-slate-300";
+                statusBadge.innerHTML = `<i class="fa-solid fa-check text-emerald-400"></i> Подготвен`;
+                
+                listeningWave.classList.add('hidden');
+                btnStopListening.classList.add('hidden');
+            }
+        }
+
+        // Повик до Gemini API со exponential backoff
+        async function callGeminiWithBackoff(payload, retries = 4, delay = 1000) {
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${apiKey}`;
+            for (let i = 0; i < retries; i++) {
+                try {
+                    const response = await fetch(apiUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+                    if (!response.ok) {
+                        throw new Error(`API грешка: ${response.status}`);
+                    }
+                    return await response.json();
+                } catch (err) {
+                    if (i === retries - 1) throw err;
+                    await new Promise(res => setTimeout(res, delay * Math.pow(2, i)));
+                }
+            }
+        }
+
+        // Директна аудио транскрипција и превод со Gemini (100% поддршка за македонски и виетнамски)
+        async function processAudioWithGemini(audioBlob, mimeType, sourceLang) {
+            state.isProcessing = true;
+            updateUIState('translating');
+
+            const isMkToVi = sourceLang === 'mk-MK';
+            const targetLang = isMkToVi ? 'vi-VN' : 'mk-MK';
+
+            try {
+                const base64Audio = await blobToBase64(audioBlob);
+                const cleanMime = mimeType.split(';')[0] || 'audio/webm';
+
+                const instruction = isMkToVi
+                    ? `Listen carefully to this spoken Macedonian audio. 
+1. Transcribe accurately what was said in Macedonian.
+2. Translate it into natural, polite, everyday Vietnamese suitable for speaking to locals in Vietnam (using appropriate Vietnamese pronouns like anh/chị/em/cô/chú/bạn).
+Return ONLY a valid JSON object with keys "transcript" and "translation". If no speech is audible, return empty strings.`
+                    : `Listen carefully to this spoken Vietnamese audio.
+1. Transcribe accurately what was said in Vietnamese.
+2. Translate it into natural, clear, conversational Macedonian.
+Return ONLY a valid JSON object with keys "transcript" and "translation". If no speech is audible, return empty strings.`;
+
+                const payload = {
+                    contents: [
+                        {
+                            role: "user",
+                            parts: [
+                                { text: instruction },
+                                {
+                                    inlineData: {
+                                        mimeType: cleanMime,
+                                        data: base64Audio
+                                    }
+                                }
+                            ]
+                        }
+                    ],
+                    generationConfig: {
+                        responseMimeType: "application/json",
+                        responseSchema: {
+                            type: "OBJECT",
+                            properties: {
+                                transcript: { type: "STRING" },
+                                translation: { type: "STRING" }
+                            },
+                            required: ["transcript", "translation"]
+                        }
+                    }
+                };
+
+                const result = await callGeminiWithBackoff(payload);
+                const rawJson = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+                if (!rawJson) throw new Error("Празен одговор од AI.");
+
+                const parsed = JSON.parse(rawJson);
+                const transcript = (parsed.transcript || '').trim();
+                const translatedText = (parsed.translation || '').trim();
+
+                if (!transcript || !translatedText) {
+                    state.isProcessing = false;
+                    updateUIState('idle');
+                    sourceTextDisplay.textContent = "Не разбрав што беше кажано. Обиди се повторно.";
+                    showToast("Не се слушна јасен говор. Обиди се повторно.", "info");
+                    return;
+                }
+
+                displayAndSpeakResult(transcript, translatedText, isMkToVi, targetLang);
+
+            } catch (error) {
+                console.error("Audio translation error:", error);
+                state.isProcessing = false;
+                updateUIState('idle');
+                targetTextDisplay.textContent = "Грешка при превод.";
+                showToast("Грешка при аудио превод. Проверете интернет конекција.", "error");
+            }
+        }
+
+        // Текстуален превод (за долното поле кога е бучно)
+        async function handleTextTranslation(text, sourceLang) {
+            if (!text) return;
+            state.isProcessing = true;
+            updateUIState('translating');
+
+            const isMkToVi = sourceLang === 'mk-MK';
+            const targetLang = isMkToVi ? 'vi-VN' : 'mk-MK';
+
+            const systemPrompt = isMkToVi
+                ? `You are a real-time travel interpreter between Macedonian and Vietnamese. Translate the user's Macedonian text into natural, polite, everyday Vietnamese. Return ONLY the Vietnamese translation text.`
+                : `You are a real-time travel interpreter between Vietnamese and Macedonian. Translate the user's Vietnamese text into natural, clear Macedonian. Return ONLY the Macedonian translation text.`;
+
+            const payload = {
+                contents: [{ parts: [{ text: text }] }],
+                systemInstruction: { parts: [{ text: systemPrompt }] }
+            };
+
+            try {
+                const result = await callGeminiWithBackoff(payload);
+                const translatedText = result?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+                if (!translatedText) throw new Error("Не добив превод од AI.");
+
+                displayAndSpeakResult(text, translatedText, isMkToVi, targetLang);
+            } catch (error) {
+                console.error("Text translation error:", error);
+                state.isProcessing = false;
+                updateUIState('idle');
+                showToast("Неуспешен превод. Проверете интернет конекција.", "error");
+            }
+        }
+
+        // Приказ на преводот, изговарање на глас и автоматско префрлање (Auto-Loop)
+        function displayAndSpeakResult(transcript, translatedText, isMkToVi, targetLang) {
+            sourceLangLabel.textContent = isMkToVi ? "Македонски 🇲🇰:" : "Виетнамски 🇻🇳:";
+            sourceTextDisplay.textContent = transcript;
+            sourceTextDisplay.classList.remove('italic', 'text-slate-400', 'text-slate-300');
+            sourceTextDisplay.classList.add('text-slate-200');
+
+            targetLangLabel.textContent = isMkToVi ? "Виетнамски 🇻🇳 (Покажи или пушти звук):" : "Македонски 🇲🇰:";
+            targetTextDisplay.textContent = translatedText;
+
+            state.lastTranslatedText = translatedText;
+            state.lastTargetLang = targetLang;
+            replayAudioBtn.classList.remove('hidden');
+
+            addChatMessage(transcript, translatedText, isMkToVi);
+
+            state.isProcessing = false;
+            updateUIState('idle');
+
+            speakTranslation(translatedText, targetLang, () => {
+                if (autoLoopToggle.checked && !state.isListening) {
+                    const nextLang = isMkToVi ? 'vi-VN' : 'mk-MK';
+                    setTimeout(() => {
+                        if (autoLoopToggle.checked && !state.isListening && !state.isProcessing) {
+                            startListening(nextLang);
+                        }
+                    }, 700);
+                }
+            });
+        }
+
+        // Изговарање на преводот со Web Speech Synthesis
+        function speakTranslation(text, langCode, onCompleteCallback = null) {
+            if (!('speechSynthesis' in window)) {
+                if (onCompleteCallback) onCompleteCallback();
+                return;
+            }
+
+            window.speechSynthesis.cancel();
+            const utterance = new SpeechSynthesisUtterance(text);
+            utterance.lang = langCode;
+            utterance.rate = 0.95; // Малку побавно за јасен изговор
+
+            // Обид да се најде соодветен глас за виетнамски или сроден словенски глас за македонски
+            const voices = window.speechSynthesis.getVoices();
+            if (voices.length > 0) {
+                const exactVoice = voices.find(v => v.lang.toLowerCase().includes(langCode.split('-')[0]));
+                if (exactVoice) {
+                    utterance.voice = exactVoice;
+                }
+            }
+
+            let callbackCalled = false;
+            const safeCallback = () => {
+                if (!callbackCalled) {
+                    callbackCalled = true;
+                    if (onCompleteCallback) onCompleteCallback();
+                }
+            };
+
+            utterance.onend = safeCallback;
+            utterance.onerror = safeCallback;
+
+            // Сигурносен тајмер во случај прелистувачот да не го испушти настанот onend
+            const estimatedDuration = Math.max(2000, text.length * 85);
+            setTimeout(safeCallback, estimatedDuration + 1000);
+
+            window.speechSynthesis.speak(utterance);
+        }
+
+        // Додавање порака во историјата
+        function addChatMessage(original, translated, isMkToVi) {
+            state.messages.push({ original, translated, isMkToVi, time: new Date().toLocaleTimeString('mk-MK', { hour: '2-digit', minute: '2-digit' }) });
+            historyCount.textContent = `${state.messages.length} пораки`;
+
+            if (state.messages.length === 1) {
+                chatLog.innerHTML = '';
+            }
+
+            const bubble = document.createElement('div');
+            bubble.className = `p-3 rounded-2xl border ${isMkToVi ? 'bg-emerald-950/40 border-emerald-800/60 ml-4' : 'bg-amber-950/30 border-amber-800/50 mr-4'}`;
+            
+            bubble.innerHTML = `
+                <div class="flex items-center justify-between text-[10px] font-bold mb-1 ${isMkToVi ? 'text-emerald-400' : 'text-amber-400'}">
+                    <span>${isMkToVi ? '🇲🇰 Ти → 🇻🇳 Виетнамски' : '🇻🇳 Локалец → 🇲🇰 Македонски'}</span>
+                    <span class="text-slate-500">${state.messages[state.messages.length - 1].time}</span>
+                </div>
+                <p class="text-xs text-slate-300 mb-1">${original}</p>
+                <div class="flex items-center justify-between gap-2">
+                    <p class="text-sm font-extrabold text-white">${translated}</p>
+                    <button type="button" class="replay-item-btn p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 shrink-0" data-text="${translated.replace(/"/g, '&quot;')}" data-lang="${isMkToVi ? 'vi-VN' : 'mk-MK'}">
+                        <i class="fa-solid fa-volume-high text-xs"></i>
+                    </button>
+                </div>
+            `;
+
+            chatLog.appendChild(bubble);
+            chatLog.scrollTop = chatLog.scrollHeight;
+
+            // Копче за повторување звук на секоја ставка
+            bubble.querySelector('.replay-item-btn').addEventListener('click', (e) => {
+                const btn = e.currentTarget;
+                speakTranslation(btn.getAttribute('data-text'), btn.getAttribute('data-lang'));
+            });
+        }
+
+        // Настани на копчињата
+        requestMicBtn.addEventListener('click', () => requestMicrophonePermission(false));
+        headerMicStatusBtn.addEventListener('click', () => requestMicrophonePermission(false));
+        
+        btnSpeakMk.addEventListener('click', () => startListening('mk-MK'));
+        btnSpeakVi.addEventListener('click', () => startListening('vi-VN'));
+        btnStopListening.addEventListener('click', stopListeningAndProcess);
+
+        replayAudioBtn.addEventListener('click', () => {
+            if (state.lastTranslatedText) {
+                speakTranslation(state.lastTranslatedText, state.lastTargetLang);
+            }
+        });
+
+        clearChatBtn.addEventListener('click', () => {
+            state.messages = [];
+            historyCount.textContent = "0 пораки";
+            chatLog.innerHTML = `<div class="text-center py-6 text-xs text-slate-500">Разговорот е исчистен.</div>`;
+            showToast("Историјата е исчистена.", "info");
+        });
+
+        // Текстуален внес (резервна опција за бучна околина)
+        textDirectionToggle.addEventListener('click', () => {
+            if (state.textDirection === 'mk-to-vi') {
+                state.textDirection = 'vi-to-mk';
+                textDirectionToggle.textContent = '🇻🇳 → 🇲🇰';
+                textDirectionToggle.classList.replace('text-emerald-400', 'text-amber-400');
+                manualTextInput.placeholder = "Nhập tiếng Việt ở đây...";
+            } else {
+                state.textDirection = 'mk-to-vi';
+                textDirectionToggle.textContent = '🇲🇰 → 🇻🇳';
+                textDirectionToggle.classList.replace('text-amber-400', 'text-emerald-400');
+                manualTextInput.placeholder = "Напиши ако е бучно на улица...";
+            }
+        });
+
+        function submitManualText() {
+            const val = manualTextInput.value.trim();
+            if (!val) return;
+            manualTextInput.value = '';
+            const sourceLang = state.textDirection === 'mk-to-vi' ? 'mk-MK' : 'vi-VN';
+            handleTextTranslation(val, sourceLang);
+        }
+
+        sendManualTextBtn.addEventListener('click', submitManualText);
+        manualTextInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') submitManualText();
+        });
+
+        // Вчитување на системските гласови за TTS и автоматско барање дозвола за микрофон при отворање
+        if ('speechSynthesis' in window) {
+            window.speechSynthesis.onvoiceschanged = () => {
+                window.speechSynthesis.getVoices();
+            };
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            // Веднаш го повикува прелистувачот да го прикаже прозорчето за дозвола на микрофон
+            requestMicrophonePermission(true);
+        });
+    </script>
+</body>
+</html>
